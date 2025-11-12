@@ -1,0 +1,6 @@
+2025-11-11 14:34:20,252   INFO  **********************Start KITTI Official Evaluation**********************
+2025-11-11 14:34:20,252   INFO  Loading results from: ../output/kitti_models/upidet/default/eval/epoch_80/val/default/result.pkl
+2025-11-11 14:34:20,380   INFO  Loaded 3769 detection results
+2025-11-11 14:34:20,381   INFO  Loading KITTI dataset
+2025-11-11 14:34:20,575   INFO  Total samples for KITTI dataset: 3769
+2025-11-11 14:34:20,576   INFO  Running KITTI official evaluation (this may take a minute)...

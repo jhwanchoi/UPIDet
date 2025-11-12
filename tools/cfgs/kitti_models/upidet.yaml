@@ -17,7 +17,7 @@ DATA_CONFIG:
                 AUG_USE_TYPE: annotation
                 IMG_ROOT_PATH: training/image_2
 
-                USE_ROAD_PLANE: True
+                USE_ROAD_PLANE: False
                 DB_INFO_PATH:
                     - kitti_dbinfos_train.pkl
                 PREPARE: {

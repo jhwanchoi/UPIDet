@@ -9,6 +9,7 @@ from test import repeat_eval_ckpt
 import torch
 import torch.nn as nn
 from tensorboardX import SummaryWriter
+import mlflow
 
 from pcdet.config import cfg, cfg_from_list, cfg_from_yaml_file, log_config_to_file
 from pcdet.datasets import build_dataloader
@@ -101,6 +102,38 @@ def main():
 
     tb_log = SummaryWriter(log_dir=str(output_dir / 'tensorboard')) if cfg.LOCAL_RANK == 0 else None
 
+    # -----------------------setup MLflow tracking---------------------------
+    if cfg.LOCAL_RANK == 0:
+        mlflow.set_tracking_uri("http://localhost:5001")
+        experiment_name = f"{cfg.EXP_GROUP_PATH}/{cfg.TAG}"
+        mlflow.set_experiment(experiment_name)
+
+        mlflow.start_run(run_name=args.extra_tag)
+
+        # Log parameters
+        mlflow.log_params({
+            "model": cfg.MODEL.NAME,
+            "dataset": cfg.DATA_CONFIG.DATASET,
+            "batch_size_per_gpu": args.batch_size,
+            "total_batch_size": total_gpus * args.batch_size if dist_train else args.batch_size,
+            "num_gpus": total_gpus,
+            "epochs": args.epochs,
+            "optimizer": cfg.OPTIMIZATION.OPTIMIZER,
+            "learning_rate": cfg.OPTIMIZATION.LR,
+            "weight_decay": cfg.OPTIMIZATION.WEIGHT_DECAY,
+            "grad_norm_clip": cfg.OPTIMIZATION.GRAD_NORM_CLIP,
+            "num_workers": args.workers,
+            "extra_tag": args.extra_tag,
+        })
+
+        # Log config file as artifact
+        config_file_path = os.path.abspath(args.cfg_file)
+        mlflow.log_artifact(config_file_path, "config")
+
+        logger.info(f'MLflow tracking URI: {mlflow.get_tracking_uri()}')
+        logger.info(f'MLflow experiment: {experiment_name}')
+        logger.info(f'MLflow run ID: {mlflow.active_run().info.run_id}')
+
     # -----------------------create dataloader & network & optimizer---------------------------
     train_set, train_loader, train_sampler = build_dataloader(
         dataset_cfg=cfg.DATA_CONFIG,
@@ -168,7 +201,8 @@ def main():
         lr_warmup_scheduler=lr_warmup_scheduler,
         ckpt_save_interval=args.ckpt_save_interval,
         max_ckpt_save_num=args.max_ckpt_save_num,
-        merge_all_iters_to_one_epoch=args.merge_all_iters_to_one_epoch
+        merge_all_iters_to_one_epoch=args.merge_all_iters_to_one_epoch,
+        use_mlflow=(cfg.LOCAL_RANK == 0)
     )
 
     if hasattr(train_set, 'use_shared_memory') and train_set.use_shared_memory:
@@ -192,10 +226,16 @@ def main():
     repeat_eval_ckpt(
         model.module if dist_train else model,
         test_loader, args, eval_output_dir, logger, ckpt_dir,
-        dist_test=dist_train
+        dist_test=dist_train,
+        use_mlflow=(cfg.LOCAL_RANK == 0)
     )
     logger.info('**********************End evaluation %s/%s(%s)**********************' %
                 (cfg.EXP_GROUP_PATH, cfg.TAG, args.extra_tag))
+
+    # End MLflow run
+    if cfg.LOCAL_RANK == 0 and mlflow.active_run() is not None:
+        mlflow.end_run()
+        logger.info('MLflow run ended')
 
 
 if __name__ == '__main__':

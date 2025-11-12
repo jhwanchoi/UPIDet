@@ -5,6 +5,7 @@ import numpy as np
 import cv2
 import torch
 import tqdm
+import mlflow
 
 from pcdet.models import load_data_to_gpu
 from pcdet.utils import common_utils
@@ -50,7 +51,7 @@ def statistics_info(cfg, ret_dict, metric, disp_dict):
         '(%d, %d) / %d' % (metric['recall_roi_%s' % str(min_thresh)], metric['recall_rcnn_%s' % str(min_thresh)], metric['gt_num'])
 
 
-def eval_one_epoch(cfg, model, dataloader, epoch_id, logger, dist_test=False, save_to_file=False, result_dir=None):
+def eval_one_epoch(cfg, model, dataloader, epoch_id, logger, dist_test=False, save_to_file=False, result_dir=None, use_mlflow=False):
     result_dir.mkdir(parents=True, exist_ok=True)
 
     final_output_dir = result_dir / 'final_result' / 'data'
@@ -181,6 +182,15 @@ def eval_one_epoch(cfg, model, dataloader, epoch_id, logger, dist_test=False, sa
 
     logger.info(result_str)
     ret_dict.update(result_dict)
+
+    # Log evaluation metrics to MLflow
+    if use_mlflow and mlflow.active_run() is not None and cfg.LOCAL_RANK == 0:
+        mlflow_metrics = {}
+        for key, val in ret_dict.items():
+            if isinstance(val, (int, float)):
+                mlflow_metrics[f'val/{key}'] = val
+        if mlflow_metrics:
+            mlflow.log_metrics(mlflow_metrics, step=epoch_id)
 
     logger.info('Result is save to %s' % result_dir)
     logger.info('****************Evaluation done.*****************')
