@@ -185,3 +185,44 @@ model.eval()
 # 데이터 로드 및 inference
 # ... (데이터 로더 구현)
 ```
+
+### Training 실행
+
+```bash
+# 컨테이너 내부에서
+# 1. 데이터 경로 symlink 생성 (최초 1회)
+mkdir -p /workspace/UPIDet/data
+ln -sf /data/kitti /workspace/UPIDet/data/kitti
+
+# 2. MLflow 설정 (환경 변수)
+# Option A: MLflow 비활성화 (컨테이너에서 권장)
+export USE_MLFLOW=false
+
+# Option B: 로컬 파일 시스템 사용
+export MLFLOW_TRACKING_URI=file:///workspace/UPIDet/mlruns
+
+# Option C: 외부 MLflow 서버 사용 (호스트에서)
+# export MLFLOW_TRACKING_URI=http://your-mlflow-server:5001
+
+# 3. Training 실행
+cd /workspace/UPIDet/tools
+
+# Single GPU training
+CUDA_VISIBLE_DEVICES=0 python train.py \
+  --cfg_file ./cfgs/kitti_models/upidet.yaml \
+  --epochs 80 \
+  --extra_tag my_experiment
+
+# Multi-GPU training (8 GPUs)
+CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7 \
+bash scripts/dist_train.sh 8 \
+  --cfg_file ./cfgs/kitti_models/upidet.yaml \
+  --epochs 80 \
+  --extra_tag my_experiment
+```
+
+**환경 변수 설명:**
+- `USE_MLFLOW`: MLflow 사용 여부 (`true`/`false`, 기본값: `true`)
+- `MLFLOW_TRACKING_URI`: MLflow tracking URI (기본값: `http://localhost:5001`)
+  - `file:///path/to/mlruns`: 로컬 파일 시스템
+  - `http://host:port`: 원격 MLflow 서버

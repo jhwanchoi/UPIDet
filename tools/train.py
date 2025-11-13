@@ -103,8 +103,16 @@ def main():
     tb_log = SummaryWriter(log_dir=str(output_dir / 'tensorboard')) if cfg.LOCAL_RANK == 0 else None
 
     # -----------------------setup MLflow tracking---------------------------
-    if cfg.LOCAL_RANK == 0:
-        mlflow.set_tracking_uri("http://localhost:5001")
+    # Environment variables:
+    #   USE_MLFLOW: Set to 'false' to disable MLflow (default: 'true')
+    #   MLFLOW_TRACKING_URI: MLflow tracking URI (default: 'http://localhost:5001')
+    use_mlflow = os.environ.get('USE_MLFLOW', 'true').lower() == 'true'
+
+    if cfg.LOCAL_RANK == 0 and use_mlflow:
+        # Use environment variable or default to localhost
+        mlflow_uri = os.environ.get('MLFLOW_TRACKING_URI', 'http://localhost:5001')
+        mlflow.set_tracking_uri(mlflow_uri)
+
         experiment_name = f"{cfg.EXP_GROUP_PATH}/{cfg.TAG}"
         mlflow.set_experiment(experiment_name)
 
@@ -133,6 +141,8 @@ def main():
         logger.info(f'MLflow tracking URI: {mlflow.get_tracking_uri()}')
         logger.info(f'MLflow experiment: {experiment_name}')
         logger.info(f'MLflow run ID: {mlflow.active_run().info.run_id}')
+    elif cfg.LOCAL_RANK == 0:
+        logger.info('MLflow tracking disabled (USE_MLFLOW=false)')
 
     # -----------------------create dataloader & network & optimizer---------------------------
     train_set, train_loader, train_sampler = build_dataloader(
@@ -202,7 +212,7 @@ def main():
         ckpt_save_interval=args.ckpt_save_interval,
         max_ckpt_save_num=args.max_ckpt_save_num,
         merge_all_iters_to_one_epoch=args.merge_all_iters_to_one_epoch,
-        use_mlflow=(cfg.LOCAL_RANK == 0)
+        use_mlflow=(cfg.LOCAL_RANK == 0 and use_mlflow)
     )
 
     if hasattr(train_set, 'use_shared_memory') and train_set.use_shared_memory:
@@ -227,13 +237,13 @@ def main():
         model.module if dist_train else model,
         test_loader, args, eval_output_dir, logger, ckpt_dir,
         dist_test=dist_train,
-        use_mlflow=(cfg.LOCAL_RANK == 0)
+        use_mlflow=(cfg.LOCAL_RANK == 0 and use_mlflow)
     )
     logger.info('**********************End evaluation %s/%s(%s)**********************' %
                 (cfg.EXP_GROUP_PATH, cfg.TAG, args.extra_tag))
 
     # End MLflow run
-    if cfg.LOCAL_RANK == 0 and mlflow.active_run() is not None:
+    if cfg.LOCAL_RANK == 0 and use_mlflow and mlflow.active_run() is not None:
         mlflow.end_run()
         logger.info('MLflow run ended')
 
