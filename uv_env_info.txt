@@ -1,0 +1,16 @@
+UV_VERSION=uv 0.9.8
+PYTHON_VERSION=
+CUDA_COMPILER_VERSION=V12.8.93
+CUDA_DRIVER_VERSION=580.95.05
+==> Key packages:
+boto3                              1.37.38
+cuda-python                        12.3.0
+mlflow                             2.17.2
+mlflow-skinny                      2.17.2
+numba                              0.58.1
+spconv-cu111                       2.1.25
+torch                              1.10.2+cu113
+torchaudio                         0.10.2+cu113
+torchvision                        0.11.3+cu113
+PYTORCH_VERSION=1.10.2+cu113
+PYTORCH_CUDA_VERSION=11.3

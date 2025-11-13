@@ -1,0 +1,66 @@
+version: '3.8'
+
+services:
+  upidet:
+    image: upidet:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: upidet-active-learning
+
+    # GPU support
+    runtime: nvidia
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7
+
+    # Volume mounts
+    volumes:
+      # Mount KITTI dataset (required for training/inference)
+      # Change this to your KITTI dataset path (must contain training/, testing/, *.pkl)
+      - /path/to/your/kitti:/data/kitti:ro
+
+      # Mount Waymo dataset (optional, for Active Learning experiments)
+      # - /path/to/your/waymo:/data/waymo:ro
+
+      # Mount output directory for results
+      - ./docker_output:/workspace/UPIDet/output
+
+      # Mount for custom scripts/notebooks (optional)
+      # - ./experiments:/workspace/experiments
+
+    # Working directory
+    working_dir: /workspace/UPIDet
+
+    # Keep container running
+    stdin_open: true
+    tty: true
+
+    # Resource limits (adjust as needed)
+    shm_size: '16gb'  # Shared memory for multi-GPU training
+
+    # Network
+    network_mode: host
+
+    # Command (override with docker-compose run)
+    command: /bin/bash
+
+  # Optional: Jupyter notebook for interactive development
+  jupyter:
+    image: upidet:latest
+    container_name: upidet-jupyter
+    runtime: nvidia
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+    volumes:
+      # Change this to your KITTI dataset path
+      - /path/to/your/kitti:/data/kitti:ro
+      - ./docker_output:/workspace/UPIDet/output
+      - ./notebooks:/workspace/notebooks
+    working_dir: /workspace
+    ports:
+      - "8888:8888"
+    shm_size: '16gb'
+    command: >
+      bash -c "python -m pip install jupyter &&
+               jupyter notebook --ip=0.0.0.0 --port=8888 --no-browser --allow-root"

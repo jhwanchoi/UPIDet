@@ -4,7 +4,11 @@ import pickle
 import random
 import shutil
 import subprocess
-import SharedArray
+
+try:
+    import SharedArray
+except ImportError:
+    SharedArray = None  # Optional: only needed for Waymo dataset with shared memory
 
 import numpy as np
 import torch
